@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manajemen Mahasiswa Lengkap</title>
+
+<style>
+body{margin:0;font-family:'Segoe UI',Tahoma;background:#f4f4f9}
+.navbar{background:linear-gradient(315deg,#4b6cb7,#182848);
+color:#fff;padding:20px;text-align:center;font-size:28px;font-weight:bold}
+.container{width:95%;max-width:1200px;margin:30px auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
+.card{background:#fff;padding:20px;border-radius:12px;
+box-shadow:0 4px 12px rgba(0,0,0,.1);margin-bottom:20px}
+.card h3{color:#4b6cb7}
+input,select,button{width:100%;padding:10px;margin:6px 0;
+border-radius:8px;border:1px solid #ccc}
+button{background:#4b6cb7;color:#fff;font-weight:bold;border:none;cursor:pointer}
+button:hover{background:#3a4f7b}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{text-align:center;padding:10px;border-bottom:1px solid #eee}
+.table th{background:#f0f2f5;color:#4b6cb7}
+.highlight{background:#d0e1ff}
+#toast{
+position:fixed;top:20px;right:20px;
+padding:14px 20px;border-radius:10px;
+font-weight:bold;color:#fff;
+opacity:0;transform:translateY(-10px);
+transition:.4s;z-index:9999}
+</style>
+</head>
+
+<body>
+<div class="navbar">Manajemen Mahasiswa</div>
+<div class="container">
+
+<!-- DASHBOARD -->
+<div class="grid">
+<div class="card"><h3>Total Mahasiswa</h3><h2 id="totalMahasiswa">0</h2></div>
+<div class="card"><h3>Total Jurusan</h3><h2 id="totalJurusan">0</h2></div>
+<div class="card"><h3>Jurusan Terbanyak</h3><h2 id="jurusanTerbanyak">-</h2></div>
+<div class="card"><h3>Rata-rata IPK</h3><h2 id="rataIPK">0.00</h2></div>
+</div>
+
+<!-- TAMBAH -->
+<div class="card">
+<h3>Tambah Mahasiswa</h3>
+<input id="nim" placeholder="NIM">
+<input id="nama" placeholder="Nama">
+<input id="jurusan" placeholder="Jurusan">
+<input id="email" placeholder="Email">
+<input id="ipk" type="number" step="0.01" placeholder="IPK">
+<button onclick="tambahMahasiswa()">Tambah</button>
+</div>
+
+<!-- SEARCH -->
+<div class="card">
+<h3>Pencarian</h3>
+<input id="searchKey" placeholder="NIM / Nama">
+<select id="searchMethod">
+<option value="sequential">Sequential Search</option>
+<option value="linear">Linear Search</option>
+<option value="binary">Binary Search (NIM)</option>
+</select>
+<button onclick="searchMahasiswa()">Cari</button>
+</div>
+
+<!-- SORT -->
+<div class="card">
+<h3>Sorting</h3>
+<select id="sortMethod">
+<option value="ins-nim">Insertion Sort NIM</option>
+<option value="merge-nim">Merge Sort NIM</option>
+<option value="bubble">Bubble Sort NIM</option>
+<option value="selection">Selection Sort NIM</option>
+<option value="shell">Shell Sort NIM</option>
+<option value="ipk-asc">IPK Asc</option>
+<option value="ipk-desc">IPK Desc</option>
+</select>
+<button onclick="urutkan()">Urutkan</button>
+</div>
+
+<!-- TABEL -->
+<div class="card">
+<table class="table">
+<thead>
+<tr>
+<th>NIM</th><th>Nama</th><th>Jurusan</th>
+<th>Email</th><th>IPK</th><th>Aksi</th>
+</tr>
+</thead>
+<tbody id="tableBody"></tbody>
+</table>
+</div>
+
+<!-- EXPORT -->
+<div class="card">
+<h3>Export / Import</h3>
+<button onclick="exportCSV()">Export CSV</button>
+<button onclick="exportExcel()">Export Excel</button>
+<input type="file" accept=".csv" onchange="importCSV(event)">
+</div>
+
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script>
+let data=JSON.parse(localStorage.getItem("mahasiswa")||"[]");
+let hasil=[];
+
+function showToast(msg,type="ok"){
+toast.textContent=msg;
+toast.style.background=type==="error"?"#dc2626":"#16a34a";
+toast.style.opacity=1;toast.style.transform="translateY(0)";
+setTimeout(()=>{toast.style.opacity=0;},2500);
+}
+
+function render(){
+tableBody.innerHTML="";
+data.forEach(m=>{
+let tr=document.createElement("tr");
+if(hasil.includes(m.nim)) tr.classList.add("highlight");
+tr.innerHTML=`
+<td>${m.nim}</td><td>${m.nama}</td><td>${m.jurusan}</td>
+<td>${m.email}</td><td>${m.ipk}</td>
+<td>
+<button onclick="editMahasiswa('${m.nim}')">Edit</button>
+<button onclick="hapusMahasiswa('${m.nim}')">Hapus</button>
+</td>`;
+tableBody.appendChild(tr);
+});
+updateDashboard();
+}
+
+function tambahMahasiswa(){
+if(data.some(m=>m.nim===nim.value))
+return showToast("NIM sudah ada","error");
+data.push({
+nim:nim.value,nama:nama.value,
+jurusan:jurusan.value,email:email.value,
+ipk:parseFloat(ipk.value).toFixed(2)
+});
+localStorage.setItem("mahasiswa",JSON.stringify(data));
+showToast("Data ditambahkan");
+render();
+}
+
+function editMahasiswa(old){
+let m=data.find(x=>x.nim===old);
+let n=prompt("NIM",m.nim);
+if(n!==old&&data.some(x=>x.nim===n))
+return showToast("NIM sudah ada","error");
+m.nim=n;
+m.nama=prompt("Nama",m.nama);
+m.jurusan=prompt("Jurusan",m.jurusan);
+m.email=prompt("Email",m.email);
+m.ipk=parseFloat(prompt("IPK",m.ipk)).toFixed(2);
+localStorage.setItem("mahasiswa",JSON.stringify(data));
+showToast("Data diubah");
+render();
+}
+
+function hapusMahasiswa(n){
+if(confirm("Hapus?")){
+data=data.filter(m=>m.nim!==n);
+localStorage.setItem("mahasiswa",JSON.stringify(data));
+showToast("Data dihapus");
+render();
+}}
+
+function searchMahasiswa(){
+hasil=[];
+let k=searchKey.value.toLowerCase();
+let m=searchMethod.value;
+if(m!=="binary"){
+data.forEach(x=>{
+if(x.nim.toLowerCase().includes(k)||x.nama.toLowerCase().includes(k))
+hasil.push(x.nim);
+});
+}else{
+insertionSortNIM(data);
+let l=0,r=data.length-1;
+while(l<=r){
+let mid=Math.floor((l+r)/2);
+if(data[mid].nim===k){hasil=[data[mid].nim];break;}
+else if(data[mid].nim<k)l=mid+1;
+else r=mid-1;
+}
+}
+showToast(hasil.length?hasil.length+" ditemukan":"Tidak ada","error");
+render();
+}
+
+/* SORTING */
+function urutkan(){
+let m=sortMethod.value;
+if(m==="ins-nim") insertionSortNIM(data);
+else if(m==="merge-nim") data=mergeSortNIM(data);
+else if(m==="bubble") bubbleSort(data);
+else if(m==="selection") selectionSort(data);
+else if(m==="shell") shellSort(data);
+else if(m==="ipk-asc") data.sort((a,b)=>a.ipk-b.ipk);
+else data.sort((a,b)=>b.ipk-a.ipk);
+localStorage.setItem("mahasiswa",JSON.stringify(data));
+showToast("Data diurutkan");
+render();
+}
+
+function insertionSortNIM(a){
+for(let i=1;i<a.length;i++){
+let k=a[i],j=i-1;
+while(j>=0&&a[j].nim>k.nim){a[j+1]=a[j];j--}
+a[j+1]=k;
+}}
+
+function mergeSortNIM(a){
+if(a.length<=1)return a;
+let m=Math.floor(a.length/2);
+return mergeNIM(mergeSortNIM(a.slice(0,m)),mergeSortNIM(a.slice(m)));
+}
+function mergeNIM(a,b){
+let r=[];
+while(a.length&&b.length)
+r.push(a[0].nim<=b[0].nim?a.shift():b.shift());
+return r.concat(a,b);
+}
+
+function bubbleSort(a){
+for(let i=0;i<a.length;i++)
+for(let j=0;j<a.length-i-1;j++)
+if(a[j].nim>a[j+1].nim)[a[j],a[j+1]]=[a[j+1],a[j]];
+}
+
+function selectionSort(a){
+for(let i=0;i<a.length;i++){
+let min=i;
+for(let j=i+1;j<a.length;j++)
+if(a[j].nim<a[min].nim)min=j;
+[a[i],a[min]]=[a[min],a[i]];
+}}
+
+function shellSort(a){
+for(let gap=Math.floor(a.length/2);gap>0;gap=Math.floor(gap/2))
+for(let i=gap;i<a.length;i++){
+let temp=a[i],j=i;
+while(j>=gap&&a[j-gap].nim>temp.nim){
+a[j]=a[j-gap];j-=gap;
+}
+a[j]=temp;
+}}
+
+function updateDashboard(){
+totalMahasiswa.textContent=data.length;
+totalJurusan.textContent=new Set(data.map(m=>m.jurusan)).size;
+rataIPK.textContent=
+(data.reduce((s,m)=>s+Number(m.ipk),0)/(data.length||1)).toFixed(2);
+let c={};data.forEach(m=>c[m.jurusan]=(c[m.jurusan]||0)+1);
+jurusanTerbanyak.textContent=
+Object.keys(c).reduce((a,b)=>c[a]>c[b]?a:b,"-");
+}
+
+/* EXPORT IMPORT */
+function exportCSV(){
+let csv="NIM,Nama,Jurusan,Email,IPK\n";
+data.forEach(m=>csv+=`${m.nim},${m.nama},${m.jurusan},${m.email},${m.ipk}\n`);
+let a=document.createElement("a");
+a.href="data:text/csv;charset=utf-8,"+encodeURI(csv);
+a.download="mahasiswa.csv";a.click();
+}
+function exportExcel(){
+const wb=XLSX.utils.book_new();
+const ws=XLSX.utils.json_to_sheet(data);
+XLSX.utils.book_append_sheet(wb,ws,"Mahasiswa");
+XLSX.writeFile(wb,"mahasiswa.xlsx");
+}
+function importCSV(e){
+const f=e.target.files[0];
+const r=new FileReader();
+r.onload=x=>{
+x.target.result.split("\n").slice(1).forEach(l=>{
+let [n,na,j,e,i]=l.split(",");
+if(n)data.push({nim:n,nama:na,jurusan:j,email:e,ipk:i});
+});
+localStorage.setItem("mahasiswa",JSON.stringify(data));
+render();
+};
+r.readAsText(f);
+}
+
+render();
+</script>
+</body>
+</html>
